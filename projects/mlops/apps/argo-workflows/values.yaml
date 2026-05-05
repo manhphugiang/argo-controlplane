@@ -9,6 +9,11 @@ controller:
   workflowNamespaces:
     - argo
     - flappy-bird
+    - kube-pulse
+    - go-crawl
+    - raft-kv
+    - pi-bench
+    - go-image-pipeline
 
 server:
   nodeSelector:

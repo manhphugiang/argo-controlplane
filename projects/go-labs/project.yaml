@@ -1,0 +1,34 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: go-labs
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  description: Go learning & Kubernetes engineering projects
+  sourceRepos:
+    - "https://github.com/manhphugiang/argo-controlplane.git"
+  destinations:
+    - namespace: "kube-pulse"
+      server: "https://kubernetes.default.svc"
+    - namespace: "go-crawl"
+      server: "https://kubernetes.default.svc"
+    - namespace: "raft-kv"
+      server: "https://kubernetes.default.svc"
+    - namespace: "pi-bench"
+      server: "https://kubernetes.default.svc"
+    - namespace: "go-image-pipeline"
+      server: "https://kubernetes.default.svc"
+    - namespace: "argo"
+      server: "https://kubernetes.default.svc"
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+    - group: "rbac.authorization.k8s.io"
+      kind: ClusterRole
+    - group: "rbac.authorization.k8s.io"
+      kind: ClusterRoleBinding
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"
