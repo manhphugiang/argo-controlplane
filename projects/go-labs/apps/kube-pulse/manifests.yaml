@@ -1,0 +1,108 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kube-pulse
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kube-pulse
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "events", "nodes", "namespaces"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets", "statefulsets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["chaos-mesh.org"]
+    resources: ["podchaos", "stresschaos", "networkchaos", "schedules"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kube-pulse
+subjects:
+  - kind: ServiceAccount
+    name: kube-pulse
+    namespace: kube-pulse
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kube-pulse
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kube-pulse
+  labels:
+    app: kube-pulse
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kube-pulse
+  template:
+    metadata:
+      labels:
+        app: kube-pulse
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: kube-pulse
+      containers:
+        - name: kube-pulse
+          image: ghcr.io/manhphugiang/kube-pulse:latest
+          imagePullPolicy: Always
+          env:
+            - name: PORT
+              value: "8080"
+            - name: WATCH_NAMESPACE
+              value: ""
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kube-pulse
+  labels:
+    app: kube-pulse
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8080"
+    prometheus.io/path: "/metrics"
+spec:
+  type: NodePort
+  selector:
+    app: kube-pulse
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8080
+      nodePort: 30801
