@@ -1,0 +1,91 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kube-pulse-workflow
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: kube-pulse-workflow
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["workflowtaskresults"]
+    verbs: ["create", "patch"]
+  - apiGroups: [""]
+    resources: ["pods", "events"]
+    verbs: ["get", "list", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kube-pulse-workflow
+subjects:
+  - kind: ServiceAccount
+    name: kube-pulse-workflow
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: kube-pulse-workflow
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: kube-pulse-remediation
+spec:
+  entrypoint: diagnostic-remediation
+  serviceAccountName: kube-pulse-workflow
+  arguments:
+    parameters:
+      - name: target-namespace
+        value: "flappy-bird"
+  templates:
+    - name: diagnostic-remediation
+      dag:
+        tasks:
+          - name: scan-pods
+            template: scan-unhealthy-pods
+          - name: check-pulse-api
+            template: query-kube-pulse
+          - name: remediate
+            dependencies: [scan-pods, check-pulse-api]
+            template: remediate-evicted
+
+    - name: scan-unhealthy-pods
+      container:
+        image: alpine/kubectl:1.35.4
+        command: ["sh", "-c"]
+        args:
+          - |
+            echo "Scanning pods in {{workflow.parameters.target-namespace}}..."
+            kubectl get pods -n {{workflow.parameters.target-namespace}} -o wide
+            kubectl get events -n {{workflow.parameters.target-namespace}} --field-selector type=Warning --sort-by='.lastTimestamp' | tail -n 10
+
+    - name: query-kube-pulse
+      container:
+        image: curlimages/curl:8.10.1
+        command: ["sh", "-c"]
+        args:
+          - |
+            curl -sf http://kube-pulse.kube-pulse.svc.cluster.local/healthz && echo "kube-pulse healthy"
+            curl -sf http://kube-pulse.kube-pulse.svc.cluster.local/metrics | head -n 20 || true
+
+    - name: remediate-evicted
+      container:
+        image: alpine/kubectl:1.35.4
+        command: ["sh", "-c"]
+        args:
+          - |
+            echo "Cleaning up Failed/Evicted pods in {{workflow.parameters.target-namespace}} if any..."
+            kubectl delete pods -n {{workflow.parameters.target-namespace}} --field-selector=status.phase=Failed --ignore-not-found
+---
+apiVersion: argoproj.io/v1alpha1
+kind: CronWorkflow
+metadata:
+  name: kube-pulse-diagnostic-cron
+spec:
+  schedules:
+    - "0 * * * *"
+  concurrencyPolicy: Forbid
+  workflowSpec:
+    workflowTemplateRef:
+      name: kube-pulse-remediation
