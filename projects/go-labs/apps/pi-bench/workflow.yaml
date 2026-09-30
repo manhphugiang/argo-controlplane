@@ -1,0 +1,95 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: pi-bench-workflow
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pi-bench-workflow
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["workflowtaskresults"]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: pi-bench-workflow
+subjects:
+  - kind: ServiceAccount
+    name: pi-bench-workflow
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pi-bench-workflow
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: pi-bench-node-suite
+spec:
+  entrypoint: node-benchmarks
+  serviceAccountName: pi-bench-workflow
+  templates:
+    - name: node-benchmarks
+      dag:
+        tasks:
+          - name: bench-node
+            template: run-node-bench
+            arguments:
+              parameters:
+                - name: node
+                  value: "{{item}}"
+            withItems:
+              - president
+              - master
+              - worker1
+              - worker2
+          - name: collect-metrics
+            dependencies: [bench-node]
+            template: summarize-benchmarks
+
+    - name: run-node-bench
+      inputs:
+        parameters:
+          - name: node
+      nodeSelector:
+        kubernetes.io/hostname: "{{inputs.parameters.node}}"
+      container:
+        image: ghcr.io/manhphugiang/pi-bench:latest
+        imagePullPolicy: Always
+        command: ["sh", "-c"]
+        args:
+          - |
+            echo "Running node-pinned benchmark on {{inputs.parameters.node}}..."
+            /usr/local/bin/pi-bench bench --suite all --node "{{inputs.parameters.node}}" || true
+        resources:
+          requests:
+            cpu: 100m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+
+    - name: summarize-benchmarks
+      container:
+        image: curlimages/curl:8.10.1
+        command: ["sh", "-c"]
+        args:
+          - |
+            echo "Checking pi-bench dashboard and metrics..."
+            curl -sf http://pi-bench.pi-bench.svc.cluster.local/healthz
+            curl -sf http://pi-bench.pi-bench.svc.cluster.local/metrics | head -n 20 || true
+---
+apiVersion: argoproj.io/v1alpha1
+kind: CronWorkflow
+metadata:
+  name: pi-bench-scheduled
+spec:
+  schedules:
+    - "0 2 * * *"
+  concurrencyPolicy: Forbid
+  workflowSpec:
+    workflowTemplateRef:
+      name: pi-bench-node-suite
