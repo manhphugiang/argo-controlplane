@@ -1,0 +1,24 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: games
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  description: Game workloads (Flappy Bird, etc.)
+  sourceRepos:
+    - "https://github.com/manhphugiang/argo-controlplane.git"
+  destinations:
+    - namespace: "flappy-bird"
+      server: "https://kubernetes.default.svc"
+    - namespace: "games"
+      server: "https://kubernetes.default.svc"
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: "*"
+    - group: "apps"
+      kind: "*"

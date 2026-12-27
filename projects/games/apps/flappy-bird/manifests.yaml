@@ -1,0 +1,64 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flappy-bird
+  labels:
+    app: flappy-bird
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flappy-bird
+  template:
+    metadata:
+      labels:
+        app: flappy-bird
+    spec:
+      containers:
+        - name: web
+          image: nginx:alpine
+          ports:
+            - containerPort: 80
+          volumeMounts:
+            - name: html
+              mountPath: /usr/share/nginx/html
+      volumes:
+        - name: html
+          configMap:
+            name: flappy-bird-html
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: flappy-bird-html
+data:
+  index.html: |
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8" />
+      <title>Flappy Bird - k3s GitOps</title>
+      <style>
+        body { margin: 0; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #1a1a2e; color: #fff; font-family: system-ui, sans-serif; }
+        a { color: #4ecdc4; font-size: 1.1rem; }
+      </style>
+    </head>
+    <body>
+      <h1>Flappy Bird on k3s (ArgoCD GitOps)</h1>
+      <p>Deployed by <code>ApplicationSet: games-apps</code> under <code>AppProject: games</code>.</p>
+      <p><a href="https://manhphugiang.github.io/go-flappybird/">Play Hosted WASM Build</a></p>
+    </body>
+    </html>
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flappy-bird
+spec:
+  type: NodePort
+  selector:
+    app: flappy-bird
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30080
