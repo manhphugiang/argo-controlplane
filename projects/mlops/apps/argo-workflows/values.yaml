@@ -4,8 +4,6 @@ crds:
   install: true
 
 controller:
-  nodeSelector:
-    kubernetes.io/hostname: president
   workflowNamespaces:
     - argo
     - flappy-bird
@@ -16,8 +14,6 @@ controller:
     - go-image-pipeline
 
 server:
-  nodeSelector:
-    kubernetes.io/hostname: president
   serviceType: NodePort
   serviceNodePort: 32746
   authModes:

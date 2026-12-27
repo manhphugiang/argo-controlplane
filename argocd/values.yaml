@@ -4,6 +4,10 @@ fullnameOverride: argocd
 global:
   nodeSelector:
     kubernetes.io/hostname: president
+  tolerations:
+    - key: "node-role.kubernetes.io/control-plane"
+      operator: "Exists"
+      effect: "NoSchedule"
 
 configs:
   # Preserve existing argocd-secret (keeps user 'manh' password intact)

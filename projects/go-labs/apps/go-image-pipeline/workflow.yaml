@@ -31,9 +31,8 @@ metadata:
 spec:
   entrypoint: batch-process
   serviceAccountName: go-image-pipeline-workflow
-  nodeSelector:
-    kubernetes.io/hostname: president
   volumes:
+    - name: data
     - name: data
       persistentVolumeClaim:
         claimName: go-image-data

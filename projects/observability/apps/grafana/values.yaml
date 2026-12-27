@@ -4,6 +4,11 @@ adminPassword: "1234"
 nodeSelector:
   kubernetes.io/hostname: president
 
+tolerations:
+  - key: "node-role.kubernetes.io/control-plane"
+    operator: "Exists"
+    effect: "NoSchedule"
+
 service:
   type: NodePort
   nodePort: 30300

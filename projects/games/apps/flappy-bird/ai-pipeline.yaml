@@ -56,7 +56,7 @@ spec:
         app: flappy-bird-ai-player
     spec:
       nodeSelector:
-        kubernetes.io/hostname: president
+        kubernetes.io/hostname: master
       containers:
         - name: ai-player
           image: ghcr.io/manhphugiang/go-flappybird-ai:latest
@@ -97,7 +97,7 @@ spec:
       - name: min-avg-score
         value: "5"
   nodeSelector:
-    kubernetes.io/hostname: president
+    kubernetes.io/hostname: master
   volumes:
     - name: models
       persistentVolumeClaim:

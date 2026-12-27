@@ -1,16 +1,14 @@
 chaosDaemon:
   runtime: containerd
   socketPath: /run/k3s/containerd/containerd.sock
-
-controllerManager:
-  nodeSelector:
-    kubernetes.io/hostname: president
+  tolerations:
+    - key: "node-role.kubernetes.io/control-plane"
+      operator: "Exists"
+      effect: "NoSchedule"
 
 dashboard:
   create: true
   securityMode: false
-  nodeSelector:
-    kubernetes.io/hostname: president
   service:
     type: NodePort
     nodePort: 30233
