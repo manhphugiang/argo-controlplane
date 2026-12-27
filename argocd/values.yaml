@@ -1,0 +1,19 @@
+# Clean resource names (argocd-server, argocd-cm, etc.)
+fullnameOverride: argocd
+
+configs:
+  # Preserve existing argocd-secret (keeps user 'manh' password intact)
+  secret:
+    createSecret: false
+
+  cm:
+    accounts.manh: apiKey, login
+
+  rbac:
+    policy.csv: g, manh, role:admin
+
+server:
+  service:
+    type: NodePort
+    nodePortHttp: 31462
+    nodePortHttps: 31272
