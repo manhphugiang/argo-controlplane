@@ -1,0 +1,21 @@
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Schedule
+metadata:
+  name: flappy-bird-cpu-stress
+spec:
+  schedule: "@every 3m"
+  historyLimit: 3
+  concurrencyPolicy: Forbid
+  type: StressChaos
+  stressChaos:
+    mode: one
+    selector:
+      namespaces:
+        - flappy-bird
+      labelSelectors:
+        app: flappy-bird
+    stressors:
+      cpu:
+        workers: 2
+        load: 80
+    duration: "60s"
