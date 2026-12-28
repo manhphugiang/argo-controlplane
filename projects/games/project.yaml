@@ -22,3 +22,5 @@ spec:
       kind: "*"
     - group: "apps"
       kind: "*"
+    - group: "chaos-mesh.org"
+      kind: "*"
