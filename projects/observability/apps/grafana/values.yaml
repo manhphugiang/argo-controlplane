@@ -12,6 +12,12 @@ persistence:
   enabled: true
   size: 2Gi
 
+initChownData:
+  enabled: false
+
+deploymentStrategy:
+  type: Recreate
+
 resources:
   requests:
     cpu: 50m
