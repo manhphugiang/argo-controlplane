@@ -1,6 +1,9 @@
 adminUser: manh
 adminPassword: "1234"
 
+nodeSelector:
+  kubernetes.io/hostname: president
+
 service:
   type: NodePort
   nodePort: 30300

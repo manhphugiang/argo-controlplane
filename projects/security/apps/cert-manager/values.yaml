@@ -1,6 +1,9 @@
 crds:
   enabled: true
 
+nodeSelector:
+  kubernetes.io/hostname: president
+
 resources:
   requests:
     cpu: 20m
@@ -9,6 +12,8 @@ resources:
     memory: 256Mi
 
 webhook:
+  nodeSelector:
+    kubernetes.io/hostname: president
   resources:
     requests:
       cpu: 10m
@@ -17,6 +22,8 @@ webhook:
       memory: 128Mi
 
 cainjector:
+  nodeSelector:
+    kubernetes.io/hostname: president
   resources:
     requests:
       cpu: 10m

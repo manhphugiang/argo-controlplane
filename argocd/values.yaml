@@ -1,6 +1,10 @@
 # Clean resource names (argocd-server, argocd-cm, etc.)
 fullnameOverride: argocd
 
+global:
+  nodeSelector:
+    kubernetes.io/hostname: president
+
 configs:
   # Preserve existing argocd-secret (keeps user 'manh' password intact)
   secret:

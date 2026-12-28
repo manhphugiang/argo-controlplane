@@ -6,11 +6,15 @@ prometheus-pushgateway:
 
 kube-state-metrics:
   enabled: true
+  nodeSelector:
+    kubernetes.io/hostname: president
 
 prometheus-node-exporter:
   enabled: true
 
 server:
+  nodeSelector:
+    kubernetes.io/hostname: president
   retention: "7d"
   persistentVolume:
     enabled: true
