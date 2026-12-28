@@ -3,7 +3,7 @@ kind: Schedule
 metadata:
   name: flappy-bird-pod-kill
 spec:
-  schedule: "@every 2m"
+  schedule: "@every 1h"
   historyLimit: 3
   concurrencyPolicy: Forbid
   type: PodChaos
