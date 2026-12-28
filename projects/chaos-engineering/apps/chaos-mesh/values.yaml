@@ -1,0 +1,10 @@
+chaosDaemon:
+  runtime: containerd
+  socketPath: /run/k3s/containerd/containerd.sock
+
+dashboard:
+  create: true
+  securityMode: false
+  service:
+    type: NodePort
+    nodePort: 30233
