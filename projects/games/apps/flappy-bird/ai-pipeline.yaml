@@ -66,6 +66,8 @@ spec:
               value: "ai_ppo_bot"
             - name: MODEL_PATH
               value: "/models/flappy_ppo_latest.zip"
+            - name: REDIS_URL
+              value: "redis://flappy-bird-redis.flappy-bird.svc.cluster.local:6379/0"
           resources:
             requests:
               cpu: 100m
@@ -93,7 +95,7 @@ spec:
       - name: timesteps
         value: "150000"
       - name: min-avg-score
-        value: "5"
+        value: "0.0"
   volumes:
     - name: models
       persistentVolumeClaim:
@@ -104,39 +106,69 @@ spec:
         tasks:
           - name: train
             template: train-step
-          - name: evaluate
+            arguments:
+              parameters:
+                - name: worker-id
+                  value: "{{item}}"
+            withItems: ["0", "1", "2"]
+          - name: select-best
             dependencies: [train]
-            template: eval-step
+            template: select-best-step
           - name: deploy
-            dependencies: [evaluate]
+            dependencies: [select-best]
             template: deploy-step
 
     - name: train-step
+      inputs:
+        parameters:
+          - name: worker-id
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: workflows.argoproj.io/workflow
+                      operator: In
+                      values:
+                        - "{{workflow.name}}"
+                topologyKey: kubernetes.io/hostname
       container:
         image: ghcr.io/manhphugiang/go-flappybird-ai:latest
         imagePullPolicy: Always
         command: ["python3", "/app/ai/train.py"]
+        args:
+          - "--worker-id"
+          - "{{inputs.parameters.worker-id}}"
+          - "--run-id"
+          - "{{workflow.name}}"
         env:
-          - name: MODEL_DIR
-            value: "/models"
+          - name: REDIS_URL
+            value: "redis://flappy-bird-redis.flappy-bird.svc.cluster.local:6379/0"
           - name: TOTAL_TIMESTEPS
             value: "{{workflow.parameters.timesteps}}"
-        volumeMounts:
-          - name: models
-            mountPath: /models
+          - name: EVAL_EPISODES
+            value: "10"
         resources:
           requests:
-            cpu: 500m
-            memory: 512Mi
+            cpu: 250m
+            memory: 256Mi
           limits:
             cpu: "2"
             memory: 2Gi
 
-    - name: eval-step
+    - name: select-best-step
       container:
         image: ghcr.io/manhphugiang/go-flappybird-ai:latest
-        command: ["python3", "/app/ai/evaluate.py"]
+        imagePullPolicy: Always
+        command: ["python3", "/app/ai/select_best.py"]
+        args:
+          - "--run-id"
+          - "{{workflow.name}}"
         env:
+          - name: REDIS_URL
+            value: "redis://flappy-bird-redis.flappy-bird.svc.cluster.local:6379/0"
           - name: MODEL_DIR
             value: "/models"
           - name: MIN_AVG_SCORE
@@ -144,6 +176,13 @@ spec:
         volumeMounts:
           - name: models
             mountPath: /models
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: "1"
+            memory: 1Gi
 
     - name: deploy-step
       container:
