@@ -16,6 +16,9 @@ server:
   nodeSelector:
     kubernetes.io/hostname: president
   retention: "7d"
+  extraFlags:
+    - web.enable-lifecycle
+    - web.enable-remote-write-receiver
   persistentVolume:
     enabled: true
     size: 8Gi

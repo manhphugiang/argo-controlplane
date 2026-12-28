@@ -115,7 +115,12 @@ spec:
       containers:
         - name: k6
           image: grafana/k6:latest
-          args: ["run", "/scripts/load.js"]
+          args: ["run", "-o", "experimental-prometheus-rw", "/scripts/load.js"]
+          env:
+            - name: K6_PROMETHEUS_RW_SERVER_URL
+              value: "http://prometheus-server.observability.svc.cluster.local/api/v1/write"
+            - name: K6_PROMETHEUS_RW_TREND_AS_NATIVE_HISTOGRAM
+              value: "false"
           resources:
             requests:
               cpu: 25m
