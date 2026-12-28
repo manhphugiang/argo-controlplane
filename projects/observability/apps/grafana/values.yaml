@@ -58,5 +58,5 @@ dashboards:
       datasource: Prometheus
     k6-prometheus:
       gnetId: 19665
-      revision: 2
+      revision: 3
       datasource: Prometheus
