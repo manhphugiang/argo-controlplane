@@ -5,7 +5,6 @@ metadata:
   labels:
     app: flappy-bird
 spec:
-  replicas: 3
   selector:
     matchLabels:
       app: flappy-bird
@@ -27,7 +26,7 @@ spec:
             periodSeconds: 3
           resources:
             requests:
-              cpu: 10m
+              cpu: 5m
               memory: 16Mi
             limits:
               cpu: 100m
@@ -39,6 +38,25 @@ spec:
         - name: html
           configMap:
             name: flappy-bird-html
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: flappy-bird
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: flappy-bird
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -83,17 +101,24 @@ metadata:
 data:
   load.js: |
     import http from 'k6/http';
-    import { check, sleep } from 'k6';
+    import { check } from 'k6';
 
     export const options = {
-      vus: 10,
-      duration: '30m',
+      scenarios: {
+        constant_1k_rps: {
+          executor: 'constant-arrival-rate',
+          rate: 1000,
+          timeUnit: '1s',
+          duration: '15m',
+          preAllocatedVUs: 50,
+          maxVUs: 200,
+        },
+      },
     };
 
     export default function () {
       const res = http.get('http://flappy-bird.flappy-bird.svc.cluster.local/');
       check(res, { 'status is 200': (r) => r.status === 200 });
-      sleep(0.1);
     }
 ---
 apiVersion: apps/v1
@@ -123,11 +148,11 @@ spec:
               value: "false"
           resources:
             requests:
-              cpu: 25m
-              memory: 32Mi
+              cpu: 100m
+              memory: 64Mi
             limits:
-              cpu: 200m
-              memory: 128Mi
+              cpu: 1000m
+              memory: 256Mi
           volumeMounts:
             - name: scripts
               mountPath: /scripts

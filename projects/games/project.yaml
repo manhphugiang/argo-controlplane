@@ -22,5 +22,7 @@ spec:
       kind: "*"
     - group: "apps"
       kind: "*"
+    - group: "autoscaling"
+      kind: "*"
     - group: "chaos-mesh.org"
       kind: "*"
