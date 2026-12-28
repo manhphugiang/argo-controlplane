@@ -65,9 +65,13 @@ spec:
             - name: BOT_USERNAME
               value: "ai_ppo_bot"
             - name: MODEL_PATH
-              value: "/models/flappy_ppo_latest.zip"
+              value: "/models/flappy_dqn_latest.zip"
             - name: REDIS_URL
               value: "redis://flappy-bird-redis.flappy-bird.svc.cluster.local:6379/0"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: STREAM_FPS
+              value: "5.0"
           resources:
             requests:
               cpu: 100m
@@ -93,9 +97,11 @@ spec:
   arguments:
     parameters:
       - name: timesteps
-        value: "150000"
+        value: "120000"
       - name: min-avg-score
         value: "0.0"
+      - name: frame-skip
+        value: "4"
   volumes:
     - name: models
       persistentVolumeClaim:
@@ -148,8 +154,12 @@ spec:
             value: "redis://flappy-bird-redis.flappy-bird.svc.cluster.local:6379/0"
           - name: TOTAL_TIMESTEPS
             value: "{{workflow.parameters.timesteps}}"
+          - name: FRAME_SKIP
+            value: "{{workflow.parameters.frame-skip}}"
           - name: EVAL_EPISODES
-            value: "10"
+            value: "20"
+          - name: PYTHONUNBUFFERED
+            value: "1"
         resources:
           requests:
             cpu: 250m
@@ -173,6 +183,8 @@ spec:
             value: "/models"
           - name: MIN_AVG_SCORE
             value: "{{workflow.parameters.min-avg-score}}"
+          - name: PYTHONUNBUFFERED
+            value: "1"
         volumeMounts:
           - name: models
             mountPath: /models
