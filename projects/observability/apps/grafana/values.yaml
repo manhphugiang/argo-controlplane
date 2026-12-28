@@ -15,9 +15,6 @@ persistence:
 initChownData:
   enabled: false
 
-deploymentStrategy:
-  type: Recreate
-
 resources:
   requests:
     cpu: 50m
