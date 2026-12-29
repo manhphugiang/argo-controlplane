@@ -1,6 +1,46 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  name: flappy-bird-redis
+  labels:
+    app: flappy-bird-redis
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flappy-bird-redis
+  template:
+    metadata:
+      labels:
+        app: flappy-bird-redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          ports:
+            - containerPort: 6379
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flappy-bird-redis
+spec:
+  selector:
+    app: flappy-bird-redis
+  ports:
+    - port: 6379
+      targetPort: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
   name: flappy-bird
   labels:
     app: flappy-bird
@@ -21,6 +61,9 @@ spec:
         - name: web
           image: ghcr.io/manhphugiang/go-flappybird:latest
           imagePullPolicy: Always
+          env:
+            - name: REDIS_ADDR
+              value: "flappy-bird-redis:6379"
           ports:
             - containerPort: 8080
           readinessProbe:
@@ -76,24 +119,32 @@ metadata:
 data:
   load.js: |
     import http from 'k6/http';
-    import { check } from 'k6';
+    import { check, sleep } from 'k6';
+
+    const bots = ['bot_alice', 'bot_bob', 'bot_charlie', 'bot_dave', 'bot_eve', 'bot_frank'];
+    const base = 'http://flappy-bird.flappy-bird.svc.cluster.local';
+    const headers = { 'Content-Type': 'application/json' };
 
     export const options = {
       scenarios: {
-        constant_1k_rps: {
-          executor: 'constant-arrival-rate',
-          rate: 1000,
-          timeUnit: '1s',
-          duration: '15m',
-          preAllocatedVUs: 50,
-          maxVUs: 200,
+        sample_players: {
+          executor: 'constant-vus',
+          vus: 3,
+          duration: '30m',
         },
       },
     };
 
     export default function () {
-      const res = http.get('http://flappy-bird.flappy-bird.svc.cluster.local/');
+      const user = bots[(__VU + __ITER) % bots.length];
+      http.post(`${base}/api/login`, JSON.stringify({ username: user }), { headers });
+      const res = http.get(`${base}/`);
       check(res, { 'status is 200': (r) => r.status === 200 });
+      http.post(`${base}/api/event`, JSON.stringify({ type: 'start', username: user }), { headers });
+      sleep(1 + Math.random() * 2);
+      const score = Math.floor(Math.random() * 35);
+      http.post(`${base}/api/event`, JSON.stringify({ type: 'gameover', username: user, score }), { headers });
+      sleep(0.5);
     }
 ---
 apiVersion: apps/v1
@@ -123,10 +174,10 @@ spec:
               value: "false"
           resources:
             requests:
-              cpu: 100m
+              cpu: 50m
               memory: 64Mi
             limits:
-              cpu: 1000m
+              cpu: 500m
               memory: 256Mi
           volumeMounts:
             - name: scripts
