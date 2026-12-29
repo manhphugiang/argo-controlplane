@@ -12,16 +12,21 @@ spec:
     metadata:
       labels:
         app: flappy-bird
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
     spec:
       containers:
         - name: web
-          image: nginx:alpine
+          image: ghcr.io/manhphugiang/go-flappybird:latest
+          imagePullPolicy: Always
           ports:
-            - containerPort: 80
+            - containerPort: 8080
           readinessProbe:
             httpGet:
-              path: /
-              port: 80
+              path: /healthz
+              port: 8080
             initialDelaySeconds: 2
             periodSeconds: 3
           resources:
@@ -31,13 +36,6 @@ spec:
             limits:
               cpu: 100m
               memory: 64Mi
-          volumeMounts:
-            - name: html
-              mountPath: /usr/share/nginx/html
-      volumes:
-        - name: html
-          configMap:
-            name: flappy-bird-html
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
@@ -59,29 +57,6 @@ spec:
           averageUtilization: 50
 ---
 apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: flappy-bird-html
-data:
-  index.html: |
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-      <meta charset="utf-8" />
-      <title>Flappy Bird - k3s GitOps</title>
-      <style>
-        body { margin: 0; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #1a1a2e; color: #fff; font-family: system-ui, sans-serif; }
-        a { color: #4ecdc4; font-size: 1.1rem; }
-      </style>
-    </head>
-    <body>
-      <h1>Flappy Bird on k3s (ArgoCD GitOps)</h1>
-      <p>Deployed by <code>ApplicationSet: games-apps</code> under <code>AppProject: games</code>.</p>
-      <p><a href="https://manhphugiang.github.io/go-flappybird/">Play Hosted WASM Build</a></p>
-    </body>
-    </html>
----
-apiVersion: v1
 kind: Service
 metadata:
   name: flappy-bird
@@ -91,7 +66,7 @@ spec:
     app: flappy-bird
   ports:
     - port: 80
-      targetPort: 80
+      targetPort: 8080
       nodePort: 30080
 ---
 apiVersion: v1
