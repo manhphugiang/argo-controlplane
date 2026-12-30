@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: mlops
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  description: MLOps & Argo Workflows pipeline
+  sourceRepos:
+    - "https://github.com/manhphugiang/argo-controlplane.git"
+    - "https://argoproj.github.io/argo-helm"
+  destinations:
+    - namespace: "argo"
+      server: "https://kubernetes.default.svc"
+    - namespace: "flappy-bird"
+      server: "https://kubernetes.default.svc"
+  clusterResourceWhitelist:
+    - group: "*"
+      kind: "*"
+  namespaceResourceWhitelist:
+    - group: "*"
+      kind: "*"
