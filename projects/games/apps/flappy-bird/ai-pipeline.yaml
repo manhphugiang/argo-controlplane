@@ -57,21 +57,24 @@ spec:
     spec:
       containers:
         - name: ai-player
-          image: ghcr.io/manhphugiang/go-flappybird:latest
+          image: ghcr.io/manhphugiang/go-flappybird-ai:latest
           imagePullPolicy: Always
-          command: ["/app/flappy-bot"]
           env:
+            - name: TARGET_URL
+              value: "http://flappy-bird.flappy-bird.svc.cluster.local/"
             - name: BOT_USERNAME
               value: "ai_ppo_bot"
-            - name: REDIS_ADDR
-              value: "flappy-bird-redis.flappy-bird.svc.cluster.local:6379"
+            - name: REDIS_URL
+              value: "redis://flappy-bird-redis.flappy-bird.svc.cluster.local:6379/0"
+            - name: PYTHONUNBUFFERED
+              value: "1"
           resources:
             requests:
-              cpu: 20m
-              memory: 32Mi
+              cpu: 150m
+              memory: 384Mi
             limits:
-              cpu: 200m
-              memory: 128Mi
+              cpu: 1500m
+              memory: 1536Mi
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: WorkflowTemplate
