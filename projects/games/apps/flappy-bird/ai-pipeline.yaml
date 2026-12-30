@@ -159,7 +159,8 @@ kind: CronWorkflow
 metadata:
   name: flappy-ai-nightly
 spec:
-  schedule: "0 3 * * *"
+  schedules:
+    - "0 3 * * *"
   concurrencyPolicy: Forbid
   workflowSpec:
     workflowTemplateRef:
