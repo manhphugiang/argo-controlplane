@@ -1,0 +1,166 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: flappy-ai-models
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flappy-ai-workflow
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: flappy-ai-workflow
+rules:
+  - apiGroups: ["argoproj.io"]
+    resources: ["workflowtaskresults"]
+    verbs: ["create", "patch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["flappy-bird-ai-player"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: flappy-ai-workflow
+subjects:
+  - kind: ServiceAccount
+    name: flappy-ai-workflow
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: flappy-ai-workflow
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flappy-bird-ai-player
+  labels:
+    app: flappy-bird-ai-player
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flappy-bird-ai-player
+  template:
+    metadata:
+      labels:
+        app: flappy-bird-ai-player
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: president
+      containers:
+        - name: ai-player
+          image: ghcr.io/manhphugiang/go-flappybird-ai:latest
+          imagePullPolicy: Always
+          env:
+            - name: TARGET_URL
+              value: "http://flappy-bird.flappy-bird.svc.cluster.local/"
+            - name: BOT_USERNAME
+              value: "ai_ppo_bot"
+            - name: MODEL_PATH
+              value: "/models/flappy_ppo_latest.zip"
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+          volumeMounts:
+            - name: models
+              mountPath: /models
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: flappy-ai-models
+---
+apiVersion: argoproj.io/v1alpha1
+kind: WorkflowTemplate
+metadata:
+  name: flappy-ai-pipeline
+spec:
+  entrypoint: pipeline
+  serviceAccountName: flappy-ai-workflow
+  arguments:
+    parameters:
+      - name: timesteps
+        value: "150000"
+      - name: min-avg-score
+        value: "5"
+  nodeSelector:
+    kubernetes.io/hostname: president
+  volumes:
+    - name: models
+      persistentVolumeClaim:
+        claimName: flappy-ai-models
+  templates:
+    - name: pipeline
+      dag:
+        tasks:
+          - name: train
+            template: train-step
+          - name: evaluate
+            dependencies: [train]
+            template: eval-step
+          - name: deploy
+            dependencies: [evaluate]
+            template: deploy-step
+
+    - name: train-step
+      container:
+        image: ghcr.io/manhphugiang/go-flappybird-ai:latest
+        imagePullPolicy: Always
+        command: ["python3", "/app/ai/train.py"]
+        env:
+          - name: MODEL_DIR
+            value: "/models"
+          - name: TOTAL_TIMESTEPS
+            value: "{{workflow.parameters.timesteps}}"
+        volumeMounts:
+          - name: models
+            mountPath: /models
+        resources:
+          requests:
+            cpu: 500m
+            memory: 512Mi
+          limits:
+            cpu: "2"
+            memory: 2Gi
+
+    - name: eval-step
+      container:
+        image: ghcr.io/manhphugiang/go-flappybird-ai:latest
+        command: ["python3", "/app/ai/evaluate.py"]
+        env:
+          - name: MODEL_DIR
+            value: "/models"
+          - name: MIN_AVG_SCORE
+            value: "{{workflow.parameters.min-avg-score}}"
+        volumeMounts:
+          - name: models
+            mountPath: /models
+
+    - name: deploy-step
+      container:
+        image: alpine/kubectl:1.35.4
+        command: ["kubectl", "rollout", "restart", "deploy/flappy-bird-ai-player", "-n", "flappy-bird"]
+---
+apiVersion: argoproj.io/v1alpha1
+kind: CronWorkflow
+metadata:
+  name: flappy-ai-nightly
+spec:
+  schedule: "0 3 * * *"
+  concurrencyPolicy: Forbid
+  workflowSpec:
+    workflowTemplateRef:
+      name: flappy-ai-pipeline
