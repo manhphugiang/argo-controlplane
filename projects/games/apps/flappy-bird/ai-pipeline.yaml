@@ -56,7 +56,15 @@ spec:
     metadata:
       labels:
         app: flappy-bird-ai-player
+        workload: flappy-ai
     spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              workload: flappy-ai
       containers:
         - name: ai-player
           image: ghcr.io/manhphugiang/go-flappybird-ai:latest
@@ -101,7 +109,15 @@ spec:
     metadata:
       labels:
         app: flappy-bird-ai-explorer
+        workload: flappy-ai
     spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              workload: flappy-ai
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -109,7 +125,7 @@ spec:
               podAffinityTerm:
                 labelSelector:
                   matchLabels:
-                    app: flappy-bird-ai-explorer
+                    workload: flappy-ai
                 topologyKey: kubernetes.io/hostname
       containers:
         - name: ai-explorer
@@ -155,11 +171,28 @@ spec:
     metadata:
       labels:
         app: flappy-bird-ai-learner
+        workload: flappy-ai
       annotations:
         prometheus.io/scrape: "true"
         prometheus.io/port: "8090"
         prometheus.io/path: "/metrics"
     spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              workload: flappy-ai
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    workload: flappy-ai
+                topologyKey: kubernetes.io/hostname
       containers:
         - name: online-learner
           image: ghcr.io/manhphugiang/go-flappybird-ai:latest
