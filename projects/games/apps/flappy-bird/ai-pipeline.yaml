@@ -39,6 +39,8 @@ roleRef:
   kind: Role
   name: flappy-ai-workflow
 ---
+# Champion / Spectator Chromium Actor: plays live flappy.wasm on the 10 pods, streams 60 FPS spectate,
+# and feeds live transitions into the shared Redis replay buffer.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -66,6 +68,12 @@ spec:
               value: "ai_ppo_bot"
             - name: REDIS_URL
               value: "redis://flappy-bird-redis.flappy-bird.svc.cluster.local:6379/0"
+            - name: EPSILON
+              value: "0.0"
+            - name: ADAPTIVE_EPSILON
+              value: "true"
+            - name: ENABLE_STREAM
+              value: "true"
             - name: PYTHONUNBUFFERED
               value: "1"
           resources:
@@ -75,6 +83,131 @@ spec:
             limits:
               cpu: 1500m
               memory: 1536Mi
+---
+# Explorer Chromium Actors (2 replicas across workers): play live flappy.wasm on the 10 pods with
+# epsilon=0.18 to stream diverse online RL experience into Redis (excluded from public leaderboard).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flappy-bird-ai-explorer
+  labels:
+    app: flappy-bird-ai-explorer
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: flappy-bird-ai-explorer
+  template:
+    metadata:
+      labels:
+        app: flappy-bird-ai-explorer
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: flappy-bird-ai-explorer
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: ai-explorer
+          image: ghcr.io/manhphugiang/go-flappybird-ai:latest
+          imagePullPolicy: Always
+          env:
+            - name: TARGET_URL
+              value: "http://flappy-bird.flappy-bird.svc.cluster.local/"
+            - name: BOT_USERNAME
+              value: "ai_explorer_bot"
+            - name: REDIS_URL
+              value: "redis://flappy-bird-redis.flappy-bird.svc.cluster.local:6379/0"
+            - name: EPSILON
+              value: "0.18"
+            - name: ADAPTIVE_EPSILON
+              value: "false"
+            - name: ENABLE_STREAM
+              value: "false"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          resources:
+            requests:
+              cpu: 150m
+              memory: 384Mi
+            limits:
+              cpu: 1200m
+              memory: 1280Mi
+---
+# Continuous Online Double-DQN Learner: ZERO simulator! Consumes live Chromium transitions from Redis,
+# runs continuous Double-DQN gradient updates, publishes live weights every 20s, and exports /metrics.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flappy-bird-ai-learner
+  labels:
+    app: flappy-bird-ai-learner
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flappy-bird-ai-learner
+  template:
+    metadata:
+      labels:
+        app: flappy-bird-ai-learner
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8090"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: online-learner
+          image: ghcr.io/manhphugiang/go-flappybird-ai:latest
+          imagePullPolicy: Always
+          command: ["python3", "/app/ai/online_learner.py"]
+          ports:
+            - name: metrics
+              containerPort: 8090
+          env:
+            - name: REDIS_URL
+              value: "redis://flappy-bird-redis.flappy-bird.svc.cluster.local:6379/0"
+            - name: METRICS_PORT
+              value: "8090"
+            - name: REPLAY_CAPACITY
+              value: "80000"
+            - name: MIN_BUFFER
+              value: "1000"
+            - name: LEARNING_RATE
+              value: "0.00015"
+            - name: UTD_RATIO
+              value: "1.0"
+            - name: PUBLISH_SECONDS
+              value: "20.0"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: 1500m
+              memory: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flappy-bird-ai-learner
+  annotations:
+    prometheus.io/scrape: "true"
+    prometheus.io/port: "8090"
+    prometheus.io/path: "/metrics"
+spec:
+  selector:
+    app: flappy-bird-ai-learner
+  ports:
+    - name: metrics
+      port: 8090
+      targetPort: 8090
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: WorkflowTemplate
@@ -190,11 +323,14 @@ spec:
         image: alpine/kubectl:1.35.4
         command: ["kubectl", "rollout", "restart", "deploy/flappy-bird-ai-player", "-n", "flappy-bird"]
 ---
+# Suspended while true Online RL (flappy-bird-ai-learner + live Chromium actors) owns the brain 24/7;
+# still available for manual offline pre-training runs anytime.
 apiVersion: argoproj.io/v1alpha1
 kind: CronWorkflow
 metadata:
   name: flappy-ai-nightly
 spec:
+  suspend: true
   schedules:
     - "*/30 * * * *"
   concurrencyPolicy: Forbid
