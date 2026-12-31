@@ -160,7 +160,7 @@ metadata:
   name: flappy-ai-nightly
 spec:
   schedules:
-    - "0 3 * * *"
+    - "*/30 * * * *"
   concurrencyPolicy: Forbid
   workflowSpec:
     workflowTemplateRef:
