@@ -121,13 +121,11 @@ data:
     import http from 'k6/http';
     import { check, sleep } from 'k6';
 
-    const bots = ['bot_alice', 'bot_bob', 'bot_charlie', 'bot_dave', 'bot_eve', 'bot_frank'];
     const base = 'http://flappy-bird.flappy-bird.svc.cluster.local';
-    const headers = { 'Content-Type': 'application/json' };
 
     export const options = {
       scenarios: {
-        sample_players: {
+        http_load: {
           executor: 'constant-vus',
           vus: 3,
           duration: '30m',
@@ -136,15 +134,9 @@ data:
     };
 
     export default function () {
-      const user = bots[(__VU + __ITER) % bots.length];
-      http.post(`${base}/api/login`, JSON.stringify({ username: user }), { headers });
       const res = http.get(`${base}/`);
       check(res, { 'status is 200': (r) => r.status === 200 });
-      http.post(`${base}/api/event`, JSON.stringify({ type: 'start', username: user }), { headers });
-      sleep(1 + Math.random() * 2);
-      const score = Math.floor(Math.random() * 35);
-      http.post(`${base}/api/event`, JSON.stringify({ type: 'gameover', username: user, score }), { headers });
-      sleep(0.5);
+      sleep(0.2);
     }
 ---
 apiVersion: apps/v1
