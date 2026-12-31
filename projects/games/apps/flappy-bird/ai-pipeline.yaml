@@ -49,6 +49,8 @@ metadata:
     app: flappy-bird-ai-player
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: flappy-bird-ai-player
@@ -164,6 +166,8 @@ metadata:
     app: flappy-bird-ai-learner
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: flappy-bird-ai-learner
