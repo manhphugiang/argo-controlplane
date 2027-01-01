@@ -422,6 +422,8 @@ spec:
               value: "redis://flappy-bird-redis.flappy-bird.svc.cluster.local:6379/0"
             - name: METRICS_PORT
               value: "8090"
+            - name: HIDDEN_DIM
+              value: "256"
             - name: FRAME_SKIP
               value: "3"
             - name: REPLAY_CAPACITY
@@ -429,9 +431,9 @@ spec:
             - name: MIN_BUFFER
               value: "2000"
             - name: LEARNING_RATE
-              value: "0.00025"
+              value: "0.0003"
             - name: UTD_RATIO
-              value: "0.33"
+              value: "0.35"
             - name: TARGET_UPDATE_INTERVAL
               value: "500"
             - name: PUBLISH_SECONDS
