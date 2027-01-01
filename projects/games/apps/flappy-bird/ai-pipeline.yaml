@@ -234,6 +234,140 @@ spec:
               cpu: 1200m
               memory: 1280Mi
 ---
+# Explorer Chromium Actor 3 (eps=0.015): near-greedy explorer built to push deep past 50+ moving pipes.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flappy-bird-ai-explorer-3
+  labels:
+    app: flappy-bird-ai-explorer-3
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: flappy-bird-ai-explorer-3
+  template:
+    metadata:
+      labels:
+        app: flappy-bird-ai-explorer-3
+        workload: flappy-ai
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              workload: flappy-ai
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    workload: flappy-ai
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: ai-explorer
+          image: ghcr.io/manhphugiang/go-flappybird-ai:latest
+          imagePullPolicy: Always
+          env:
+            - name: TARGET_URL
+              value: "http://flappy-bird.flappy-bird.svc.cluster.local/"
+            - name: BOT_USERNAME
+              value: "ai_explorer_3"
+            - name: REDIS_URL
+              value: "redis://flappy-bird-redis.flappy-bird.svc.cluster.local:6379/0"
+            - name: EPSILON
+              value: "0.015"
+            - name: ADAPTIVE_EPSILON
+              value: "false"
+            - name: FRAME_SKIP
+              value: "3"
+            - name: FLAP_EXPLORE_PROB
+              value: "0.16"
+            - name: ENABLE_STREAM
+              value: "false"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          resources:
+            requests:
+              cpu: 150m
+              memory: 384Mi
+            limits:
+              cpu: 1200m
+              memory: 1280Mi
+---
+# Explorer Chromium Actor 4 (eps=0.045): mid-range Ape-X explorer for diverse trajectory coverage.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flappy-bird-ai-explorer-4
+  labels:
+    app: flappy-bird-ai-explorer-4
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: flappy-bird-ai-explorer-4
+  template:
+    metadata:
+      labels:
+        app: flappy-bird-ai-explorer-4
+        workload: flappy-ai
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              workload: flappy-ai
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    workload: flappy-ai
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: ai-explorer
+          image: ghcr.io/manhphugiang/go-flappybird-ai:latest
+          imagePullPolicy: Always
+          env:
+            - name: TARGET_URL
+              value: "http://flappy-bird.flappy-bird.svc.cluster.local/"
+            - name: BOT_USERNAME
+              value: "ai_explorer_4"
+            - name: REDIS_URL
+              value: "redis://flappy-bird-redis.flappy-bird.svc.cluster.local:6379/0"
+            - name: EPSILON
+              value: "0.045"
+            - name: ADAPTIVE_EPSILON
+              value: "false"
+            - name: FRAME_SKIP
+              value: "3"
+            - name: FLAP_EXPLORE_PROB
+              value: "0.16"
+            - name: ENABLE_STREAM
+              value: "false"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          resources:
+            requests:
+              cpu: 150m
+              memory: 384Mi
+            limits:
+              cpu: 1200m
+              memory: 1280Mi
+---
 # Continuous Online Double-DQN Learner: ZERO simulator! Consumes live Chromium transitions from Redis,
 # runs continuous Double-DQN gradient updates, publishes live weights every 20s, and exports /metrics.
 apiVersion: apps/v1
