@@ -75,7 +75,7 @@ spec:
             - name: TARGET_URL
               value: "http://flappy-bird.flappy-bird.svc.cluster.local/"
             - name: BOT_USERNAME
-              value: "ai_ppo_bot"
+              value: "ai_dqn_bot"
             - name: REDIS_URL
               value: "redis://flappy-bird-redis.flappy-bird.svc.cluster.local:6379/0"
             - name: EPSILON
@@ -94,23 +94,25 @@ spec:
               cpu: 1500m
               memory: 1536Mi
 ---
-# Explorer Chromium Actors (2 replicas across workers): play live flappy.wasm on the 10 pods with
-# epsilon=0.18 to stream diverse online RL experience into Redis (excluded from public leaderboard).
+# Explorer Chromium Actor 1 (eps=0.12): plays live flappy.wasm on the 10 pods,
+# appears on leaderboard/history as ai_explorer_1, and feeds online RL experience into Redis.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: flappy-bird-ai-explorer
+  name: flappy-bird-ai-explorer-1
   labels:
-    app: flappy-bird-ai-explorer
+    app: flappy-bird-ai-explorer-1
 spec:
-  replicas: 2
+  replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
-      app: flappy-bird-ai-explorer
+      app: flappy-bird-ai-explorer-1
   template:
     metadata:
       labels:
-        app: flappy-bird-ai-explorer
+        app: flappy-bird-ai-explorer-1
         workload: flappy-ai
     spec:
       topologySpreadConstraints:
@@ -137,11 +139,75 @@ spec:
             - name: TARGET_URL
               value: "http://flappy-bird.flappy-bird.svc.cluster.local/"
             - name: BOT_USERNAME
-              value: "ai_explorer_bot"
+              value: "ai_explorer_1"
             - name: REDIS_URL
               value: "redis://flappy-bird-redis.flappy-bird.svc.cluster.local:6379/0"
             - name: EPSILON
-              value: "0.18"
+              value: "0.12"
+            - name: ADAPTIVE_EPSILON
+              value: "false"
+            - name: ENABLE_STREAM
+              value: "false"
+            - name: PYTHONUNBUFFERED
+              value: "1"
+          resources:
+            requests:
+              cpu: 150m
+              memory: 384Mi
+            limits:
+              cpu: 1200m
+              memory: 1280Mi
+---
+# Explorer Chromium Actor 2 (eps=0.22): plays live flappy.wasm on the 10 pods,
+# appears on leaderboard/history as ai_explorer_2, and feeds diverse online RL experience into Redis.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flappy-bird-ai-explorer-2
+  labels:
+    app: flappy-bird-ai-explorer-2
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: flappy-bird-ai-explorer-2
+  template:
+    metadata:
+      labels:
+        app: flappy-bird-ai-explorer-2
+        workload: flappy-ai
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              workload: flappy-ai
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    workload: flappy-ai
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: ai-explorer
+          image: ghcr.io/manhphugiang/go-flappybird-ai:latest
+          imagePullPolicy: Always
+          env:
+            - name: TARGET_URL
+              value: "http://flappy-bird.flappy-bird.svc.cluster.local/"
+            - name: BOT_USERNAME
+              value: "ai_explorer_2"
+            - name: REDIS_URL
+              value: "redis://flappy-bird-redis.flappy-bird.svc.cluster.local:6379/0"
+            - name: EPSILON
+              value: "0.22"
             - name: ADAPTIVE_EPSILON
               value: "false"
             - name: ENABLE_STREAM
