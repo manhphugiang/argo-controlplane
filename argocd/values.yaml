@@ -17,6 +17,9 @@ configs:
   cm:
     accounts.manh: apiKey, login
 
+  params:
+    server.insecure: true
+
   rbac:
     policy.csv: g, manh, role:admin
 
