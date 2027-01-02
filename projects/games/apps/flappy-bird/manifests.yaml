@@ -90,7 +90,7 @@ spec:
     kind: Deployment
     name: flappy-bird
   minReplicas: 2
-  maxReplicas: 10
+  maxReplicas: 15
   metrics:
     - type: Resource
       resource:
